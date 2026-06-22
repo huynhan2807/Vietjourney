@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AuthPage } from "./components/AuthPage";
 import { CommunityPage } from "./components/CommunityPage";
 import { Explore } from "./components/Explore";
+import { LandingPage } from "./components/LandingPage";
 import { ListPanel } from "./components/ListPanel";
 import { MyTrips } from "./components/MyTrips";
 import { NotificationPage } from "./components/NotificationPage";
@@ -14,7 +15,7 @@ import { clearAuthToken, getAuthToken } from "./lib/authApi";
 import { fetchCurrentUser, type CurrentUser, type Timeline } from "./lib/timelineApi";
 import type { Place } from "./lib/placesApi";
 
-export type AppView = "explore" | "trips" | "community" | "profile" | "settings" | "notifications" | "timeline-editor" | "trip-map";
+export type AppView = "landing" | "explore" | "trips" | "community" | "profile" | "settings" | "notifications" | "timeline-editor" | "trip-map";
 
 export interface PlaceList {
   id: string;
@@ -27,6 +28,7 @@ const PLACE_LISTS_STORAGE_KEY = "vj:place-lists:v1";
 const ACTIVE_VIEW_STORAGE_KEY = "vj:active-view:v1";
 const PERSISTABLE_VIEWS: AppView[] = ["explore", "trips", "community", "profile", "settings", "notifications"];
 const PROTECTED_VIEWS: AppView[] = ["trips", "profile", "settings", "notifications", "timeline-editor", "trip-map"];
+const LANDING_SEEN_KEY = "vj:landing-seen:v1";
 
 function createDefaultPlaceList(): PlaceList {
   return {
@@ -86,7 +88,12 @@ export default function App() {
   const [isCheckingAuth, setIsCheckingAuth] = useState(hasInitialToken);
   const [showAuthPage, setShowAuthPage] = useState(false);
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
-  const [view, setView] = useState<AppView>(() => (hasInitialToken ? loadActiveView() : "explore"));
+  const [view, setView] = useState<AppView>(() => {
+    if (hasInitialToken) return loadActiveView();
+    const hasSeenLanding = typeof window !== "undefined" && Boolean(window.localStorage.getItem(LANDING_SEEN_KEY));
+    if (hasSeenLanding) return "explore";
+    return "landing";
+  });
   const [editingTimeline, setEditingTimeline] = useState<Timeline | null>(null);
   const [mapTimeline, setMapTimeline] = useState<Timeline | null>(null);
   const [placeLists, setPlaceLists] = useState<PlaceList[]>(loadPlaceLists);
@@ -230,11 +237,12 @@ export default function App() {
   function logout() {
     clearAuthToken();
     window.localStorage.removeItem(ACTIVE_VIEW_STORAGE_KEY);
+    window.localStorage.removeItem(LANDING_SEEN_KEY);
     setCurrentUser(null);
     setEditingTimeline(null);
     setMapTimeline(null);
     setShowAuthPage(false);
-    setView("explore");
+    setView("landing");
     setIsAuthenticated(false);
   }
 
@@ -249,6 +257,24 @@ export default function App() {
     }
 
     setView(nextView);
+  }
+
+  function handleLandingGetStarted() {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(LANDING_SEEN_KEY, "1");
+    }
+    if (isAuthenticated) {
+      setView("trips");
+    } else {
+      setShowAuthPage(true);
+    }
+  }
+
+  function handleLandingExplore() {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(LANDING_SEEN_KEY, "1");
+    }
+    setView("explore");
   }
 
   async function completeAuthentication() {
@@ -282,6 +308,15 @@ export default function App() {
 
   if (isCheckingAuth) {
     return <AuthLoading />;
+  }
+
+  if (view === "landing") {
+    return (
+      <LandingPage
+        onGetStarted={handleLandingGetStarted}
+        onLogin={handleLandingExplore}
+      />
+    );
   }
 
   return (
