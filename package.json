@@ -9,6 +9,8 @@
     "frontend"
   ],
   "dependencies": {
-    "pg": "^8.20.0"
+    "lucide-react": "^1.21.0",
+    "pg": "^8.20.0",
+    "react": "^18.3.1"
   }
 }
